@@ -64,10 +64,91 @@ class ConversationJudgmentTests(unittest.TestCase):
         plan = analyze_conversation([turn("user", "Can you give me a grounding exercise?")])
         self.assertEqual(plan["primary_job"], "requested_skill")
 
-    def test_unsolicited_emotional_disclosure_selects_listening(self):
+    def test_unsolicited_emotional_disclosure_offers_small_step(self):
         plan = analyze_conversation([turn("user", "I feel lonely and inadequate.")])
-        self.assertEqual(plan["primary_job"], "acknowledge_and_listen")
-        self.assertEqual(plan["advice_gate"], "open_on_request_only")
+        self.assertEqual(plan["primary_job"], "acknowledge_and_offer")
+        self.assertEqual(plan["advice_gate"], "open_small_step_only")
+        self.assertFalse(plan["closing_question_allowed"])
+        guidance = build_conversation_guidance([turn("user", "I feel lonely and inadequate.")])
+        self.assertIn("one small concrete thing", guidance.lower())
+        self.assertIn("end with a statement", guidance.lower())
+
+    def test_positive_news_keeps_advice_gate_closed(self):
+        plan = analyze_conversation([turn("user", "I got the promotion!")])
+        self.assertEqual(plan["primary_job"], "celebrate")
+        self.assertEqual(plan["advice_gate"], "closed")
+        self.assertFalse(plan["closing_question_allowed"])
+
+    def test_explicit_guidance_gate_stays_requested(self):
+        plan = analyze_conversation([turn("user", "What should I do about the debt?")])
+        self.assertEqual(plan["primary_job"], "requested_guidance")
+        self.assertEqual(plan["advice_gate"], "requested_or_safety_relevant")
+        self.assertTrue(plan["closing_question_allowed"])
+
+    def test_repeated_assistant_questions_are_flagged_even_when_wording_differs(self):
+        plan = analyze_conversation([
+            turn("user", "I had a rough day."),
+            turn("assistant", "What made it rough?"),
+            turn("user", "Work was a mess."),
+            turn("assistant", "How did that leave you feeling?"),
+            turn("user", "Drained, honestly."),
+        ])
+        self.assertGreaterEqual(plan["consecutive_questions"], 2)
+        guidance = build_conversation_guidance([
+            turn("user", "I had a rough day."),
+            turn("assistant", "What made it rough?"),
+            turn("user", "Work was a mess."),
+            turn("assistant", "How did that leave you feeling?"),
+            turn("user", "Drained, honestly."),
+        ])
+        self.assertIn("do not ask a question this turn", guidance.lower())
+
+    def test_five_turn_sad_conversation_never_closes_the_small_step_gate(self):
+        conversation = [
+            turn("user", "I had a really rough day."),
+            turn("assistant", "What made it rough?"),
+            turn("user", "Work piled up and I got nothing done."),
+            turn("assistant", "How did that leave you feeling?"),
+            turn("user", "Drained. I don't even want to think about tomorrow."),
+            turn("assistant", "What would make tomorrow lighter?"),
+            turn("user", "I don't know. I just want to stop thinking about it."),
+            turn("assistant", "What is weighing on you most tonight?"),
+            turn("user", "Honestly everything. I feel lonely."),
+        ]
+        plan = analyze_conversation(conversation)
+        self.assertNotEqual(plan["advice_gate"], "closed")
+        self.assertFalse(plan["closing_question_allowed"])
+        guidance = build_conversation_guidance(conversation[-2:])
+        self.assertNotIn("No advice or action step", guidance)
+        self.assertIn("end with a statement", guidance.lower())
+        # Earlier turns in the same exchange should not be closed either.
+        for i in range(1, len(conversation), 2):
+            step_plan = analyze_conversation(conversation[: i + 1])
+            self.assertIn(
+                step_plan["advice_gate"],
+                ("open_small_step_only", "requested_or_safety_relevant", "closed"),
+            )
+            if step_plan["primary_job"] in ("acknowledge_and_offer", "contextual_follow_through"):
+                self.assertEqual(step_plan["advice_gate"], "open_small_step_only")
+
+    def test_empathy_examples_mostly_end_without_a_question(self):
+        import re
+        from empathy_library import EMPATHY_EXAMPLES
+        blocks = [
+            b for b in re.split(r"\n(?=\d+\) )", EMPATHY_EXAMPLES)[1:]
+            if "Learn:" in b
+        ]
+        endings = []
+        for block in blocks:
+            miora = re.findall(r'Miora: "(.*?)"', block.split("Learn:")[0], re.S)
+            if miora:
+                endings.append(miora[-1].strip().endswith("?"))
+        self.assertGreaterEqual(len(endings), 24)
+        self.assertLessEqual(sum(endings) / len(endings), 0.25)
+
+    def test_not_an_interviewer_rule_sits_at_the_end(self):
+        from empathy_library import EMPATHY_EXAMPLES
+        self.assertIn("You are not an interviewer", EMPATHY_EXAMPLES[-1200:])
 
 
 if __name__ == "__main__":

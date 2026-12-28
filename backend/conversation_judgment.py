@@ -29,7 +29,7 @@ INTERPRETATION_REQUEST = re.compile(
     re.IGNORECASE,
 )
 POSITIVE_NEWS = re.compile(
-    r"\b(i got the job|i passed|i did it|good news|promoted|"
+    r"\b(i got the job|i passed|i did it|good news|promot\w*|"
     r"we got engaged|i'm pregnant|im pregnant|i won)\b", re.IGNORECASE
 )
 ORDINARY_UPDATE = re.compile(
@@ -100,6 +100,16 @@ def analyze_conversation(messages: list) -> dict:
             for prior in questions[:-1]
         )
 
+    # A run of assistant turns that each end in "?" is the failure mode even when
+    # the wording differs each time. Count the unbroken run at the end of the
+    # recent assistant messages.
+    consecutive_questions = 0
+    for m in reversed(assistant_messages):
+        if _content(m).rstrip().endswith("?"):
+            consecutive_questions += 1
+        else:
+            break
+
     if safety_now:
         primary_job = "safety_support"
     elif safety_follow_through:
@@ -117,7 +127,7 @@ def analyze_conversation(messages: list) -> dict:
     elif contextual_follow_through:
         primary_job = "contextual_follow_through"
     else:
-        primary_job = "acknowledge_and_listen"
+        primary_job = "acknowledge_and_offer"
 
     emotions = [
         label for label, pattern in EMOTION_TERMS.items()
@@ -149,9 +159,26 @@ def analyze_conversation(messages: list) -> dict:
     elif primary_job == "ordinary_conversation":
         reply_goal = "respond naturally without imposing a counselling frame"
     elif contextual_follow_through:
-        reply_goal = "use the prior question and earlier details; acknowledge the answer and move the conversation forward"
+        reply_goal = "use the prior question and earlier details; acknowledge the answer, then offer one small concrete step for today without closing with a question"
     else:
-        reply_goal = "show specific understanding, then leave room; do not rush into advice"
+        reply_goal = "name what is hard in one sentence, then offer one small concrete thing to do or think about today; do not end with a question"
+
+    if primary_job in (
+        "requested_skill", "requested_guidance", "safety_support", "safety_follow_through"
+    ):
+        advice_gate = "requested_or_safety_relevant"
+    elif primary_job in (
+        "acknowledge_and_offer", "contextual_follow_through", "understanding"
+    ):
+        advice_gate = "open_small_step_only"
+    else:
+        advice_gate = "closed"
+
+    # Whether the reply may end on a question. Plain disclosures and answered
+    # questions should normally close on a statement, not another question.
+    closing_question_allowed = primary_job in (
+        "requested_skill", "requested_guidance", "safety_support", "understanding"
+    )
 
     return {
         "primary_job": primary_job,
@@ -162,10 +189,9 @@ def analyze_conversation(messages: list) -> dict:
         "repeated_question_risk": repeated_question_risk,
         "possible_emotion_signals": emotions,
         "intensity": intensity,
-        "advice_gate": "open_on_request_only" if primary_job not in (
-            "requested_skill", "requested_guidance", "safety_support",
-            "safety_follow_through"
-        ) else "requested_or_safety_relevant",
+        "advice_gate": advice_gate,
+        "closing_question_allowed": closing_question_allowed,
+        "consecutive_questions": consecutive_questions,
         "reply_goal": reply_goal,
     }
 
@@ -207,12 +233,17 @@ def build_conversation_guidance(messages: list) -> str:
         "contextual_follow_through": (
             "CONTEXTUAL FOLLOW-THROUGH. Treat the latest message as an answer to the "
             "previous question. Use the details already shared; do not restart the "
-            "conversation or ask the same question in different words."
+            "conversation or ask the same question in different words. Reply with a "
+            "statement: name what the answer showed, then offer one small concrete "
+            "thing they could do or think about today. Do not end with a new question."
         ),
-        "acknowledge_and_listen": (
-            "EMOTIONAL ATTUNEMENT / LISTENING. Begin with a specific acknowledgement "
-            "of what the person actually said and why it may matter. Do not supply "
-            "a technique, lesson, checklist, or action plan unless requested."
+        "acknowledge_and_offer": (
+            "ACKNOWLEDGE, THEN ONE SMALL STEP. In one sentence, name what is hard "
+            "about what the person actually said, using their own concrete words. "
+            "Then offer one small, concrete thing they could do or think about "
+            "today, phrased as an option they can skip. Two or three sentences in "
+            "total. Do not end with a question mark. No list, plan, lesson, or "
+            "diagnosis. Do not use stock openers such as 'It sounds like'."
         ),
     }
 
@@ -230,14 +261,38 @@ def build_conversation_guidance(messages: list) -> str:
           "the presumed feeling. Ask at most one useful question, and only if its "
           "answer changes what you should say next. A statement can be a complete reply.\n"
         + "REPETITION GATE: " + (
-            "Recent assistant questions appear repetitive. Do not ask another "
-            "version of a question already asked; change direction or make a "
-            "specific observation instead."
-            if plan["repeated_question_risk"] else
-            "Check recent assistant turns before asking anything; avoid repeating "
-            "a question or reflection."
+            "Recent assistant turns end in questions ("
+            + str(plan["consecutive_questions"]) + " in a row"
+            + (", including a near-repeat" if plan["repeated_question_risk"] else "")
+            + "). Do not ask a question this turn. Make a specific observation in "
+            "a statement, then, if it fits, one small concrete step."
+            if plan["consecutive_questions"] >= 2 else
+            ("Recent assistant questions appear repetitive. Do not ask another "
+             "version of a question already asked; change direction or make a "
+             "specific observation instead."
+             if plan["repeated_question_risk"] else
+             "Check recent assistant turns before asking anything; avoid repeating "
+             "a question or reflection.")
         )
-        + "\nADVICE GATE: " + plan["advice_gate"] + ". Do not give unsolicited fixes.\n"
+        + "\nADVICE GATE: " + plan["advice_gate"] + ". "
+        + (
+            "After one sentence naming what is hard, offer ONE small concrete thing "
+            "the person could do or think about today, as an option they can ignore. "
+            "No list, no plan, no technique unless asked, no diagnosis."
+            if plan["advice_gate"] == "open_small_step_only" else
+            ("Answer the request the person made; one proportionate next step. "
+             "Do not add unsolicited fixes."
+             if plan["advice_gate"] == "requested_or_safety_relevant" else
+             "No advice or action step for this reply. Do not give unsolicited fixes.")
+        )
+        + "\n"
+        + "QUESTION BUDGET: " + (
+            "Ending with a question is allowed here (at most one, only if the "
+            "answer changes what you say next). A statement can still be the whole reply."
+            if plan["closing_question_allowed"] else
+            "End with a statement, not a question. At most one question anywhere in "
+            "the reply, and only if you genuinely cannot respond without it."
+        ) + "\n"
         + "EMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
           "Do not state them as a diagnosis or over-explain them."
     )
