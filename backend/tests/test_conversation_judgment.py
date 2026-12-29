@@ -90,14 +90,14 @@ class ConversationJudgmentTests(unittest.TestCase):
         plan = analyze_conversation([turn("user", "Can you give me a grounding exercise?")])
         self.assertEqual(plan["primary_job"], "requested_skill")
 
-    def test_unsolicited_emotional_disclosure_offers_small_step(self):
+    def test_unsolicited_emotional_disclosure_defaults_to_listening(self):
         plan = analyze_conversation([turn("user", "I feel lonely and inadequate.")])
-        self.assertEqual(plan["primary_job"], "acknowledge_and_offer")
-        self.assertEqual(plan["advice_gate"], "open_small_step_only")
-        self.assertFalse(plan["closing_question_allowed"])
+        self.assertEqual(plan["primary_job"], "acknowledge_and_listen")
+        self.assertEqual(plan["advice_gate"], "closed")
+        self.assertTrue(plan["closing_question_allowed"])
         guidance = build_conversation_guidance([turn("user", "I feel lonely and inadequate.")])
-        self.assertIn("one small concrete thing", guidance.lower())
-        self.assertIn("end with a statement", guidance.lower())
+        self.assertIn("listen first", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
 
     def test_positive_news_keeps_advice_gate_closed(self):
         plan = analyze_conversation([turn("user", "I got the promotion!")])
@@ -127,7 +127,7 @@ class ConversationJudgmentTests(unittest.TestCase):
             turn("assistant", "How did that leave you feeling?"),
             turn("user", "Drained, honestly."),
         ])
-        self.assertIn("do not ask a question this turn", guidance.lower())
+        self.assertIn("do not ask another question this turn", guidance.lower())
 
     def test_five_turn_sad_conversation_never_closes_the_small_step_gate(self):
         conversation = [
@@ -142,20 +142,45 @@ class ConversationJudgmentTests(unittest.TestCase):
             turn("user", "Honestly everything. I feel lonely."),
         ]
         plan = analyze_conversation(conversation)
-        self.assertNotEqual(plan["advice_gate"], "closed")
-        self.assertFalse(plan["closing_question_allowed"])
+        self.assertEqual(plan["advice_gate"], "closed")
+        self.assertTrue(plan["closing_question_allowed"])
         guidance = build_conversation_guidance(conversation[-2:])
-        self.assertNotIn("No advice or action step", guidance)
-        self.assertIn("end with a statement", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
         # Earlier turns in the same exchange should not be closed either.
         for i in range(1, len(conversation), 2):
             step_plan = analyze_conversation(conversation[: i + 1])
             self.assertIn(
                 step_plan["advice_gate"],
-                ("open_small_step_only", "requested_or_safety_relevant", "closed"),
+                ("closed", "requested_or_safety_relevant"),
             )
-            if step_plan["primary_job"] in ("acknowledge_and_offer", "contextual_follow_through"):
-                self.assertEqual(step_plan["advice_gate"], "open_small_step_only")
+            if step_plan["primary_job"] in ("acknowledge_and_listen", "contextual_follow_through"):
+                self.assertEqual(step_plan["advice_gate"], "closed")
+
+    def test_work_mistake_sequence_defaults_to_listening_not_unsolicited_advice(self):
+        conversation = [
+            turn("user", "I fucked up at work big time"),
+            turn("assistant", "What happened?"),
+            turn("user", "It was such a stupid mistake though"),
+            turn("assistant", "What happened?"),
+            turn("user", "I've done it a thousand times"),
+            turn("assistant", "What happened?"),
+            turn("user", "I think I'm going to be fired"),
+        ]
+        plan = analyze_conversation(conversation)
+        self.assertEqual(plan["primary_job"], "contextual_follow_through")
+        self.assertEqual(plan["advice_gate"], "closed")
+        guidance = build_conversation_guidance(conversation)
+        self.assertIn("do not assume the latest message answers", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
+        self.assertIn("invent a repeated", guidance.lower())
+
+    def test_familiar_task_does_not_mean_repeated_mistake(self):
+        guidance = build_conversation_guidance([
+            turn("user", "I've done this task a thousand times.")
+        ])
+        self.assertIn("does not prove the same mistake happened repeatedly", guidance.lower())
+        self.assertIn("preserve the ambiguity", guidance.lower())
 
     def test_empathy_examples_mostly_end_without_a_question(self):
         import re
