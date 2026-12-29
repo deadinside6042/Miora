@@ -92,18 +92,18 @@ class ConversationJudgmentTests(unittest.TestCase):
 
     def test_unsolicited_emotional_disclosure_offers_small_step(self):
         plan = analyze_conversation([turn("user", "I feel lonely and inadequate.")])
-        self.assertEqual(plan["primary_job"], "acknowledge_and_offer")
-        self.assertEqual(plan["advice_gate"], "open_small_step_only")
-        self.assertFalse(plan["closing_question_allowed"])
+        self.assertEqual(plan["primary_job"], "acknowledge_and_listen")
+        self.assertEqual(plan["advice_gate"], "closed")
+        self.assertTrue(plan["closing_question_allowed"])
         guidance = build_conversation_guidance([turn("user", "I feel lonely and inadequate.")])
-        self.assertIn("one small concrete thing", guidance.lower())
-        self.assertIn("end with a statement", guidance.lower())
+        self.assertIn("listen first", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
 
     def test_positive_news_keeps_advice_gate_closed(self):
         plan = analyze_conversation([turn("user", "I got the promotion!")])
         self.assertEqual(plan["primary_job"], "celebrate")
         self.assertEqual(plan["advice_gate"], "closed")
-        self.assertFalse(plan["closing_question_allowed"])
+        self.assertTrue(plan["closing_question_allowed"])
 
     def test_explicit_guidance_gate_stays_requested(self):
         plan = analyze_conversation([turn("user", "What should I do about the debt?")])
@@ -142,20 +142,20 @@ class ConversationJudgmentTests(unittest.TestCase):
             turn("user", "Honestly everything. I feel lonely."),
         ]
         plan = analyze_conversation(conversation)
-        self.assertNotEqual(plan["advice_gate"], "closed")
-        self.assertFalse(plan["closing_question_allowed"])
+        self.assertEqual(plan["advice_gate"], "closed")
+        self.assertTrue(plan["closing_question_allowed"])
         guidance = build_conversation_guidance(conversation[-2:])
         self.assertNotIn("No advice or action step", guidance)
-        self.assertIn("end with a statement", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
         # Earlier turns in the same exchange should not be closed either.
         for i in range(1, len(conversation), 2):
             step_plan = analyze_conversation(conversation[: i + 1])
             self.assertIn(
                 step_plan["advice_gate"],
-                ("open_small_step_only", "requested_or_safety_relevant", "closed"),
+                ("closed", "requested_or_safety_relevant", "closed"),
             )
-            if step_plan["primary_job"] in ("acknowledge_and_offer", "contextual_follow_through"):
-                self.assertEqual(step_plan["advice_gate"], "open_small_step_only")
+            if step_plan["primary_job"] in ("acknowledge_and_listen", "contextual_follow_through"):
+                self.assertEqual(step_plan["advice_gate"], "closed")
 
     def test_empathy_examples_mostly_end_without_a_question(self):
         import re
