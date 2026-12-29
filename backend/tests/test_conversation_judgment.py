@@ -157,6 +157,31 @@ class ConversationJudgmentTests(unittest.TestCase):
             if step_plan["primary_job"] in ("acknowledge_and_listen", "contextual_follow_through"):
                 self.assertEqual(step_plan["advice_gate"], "closed")
 
+    def test_work_mistake_sequence_defaults_to_listening_not_unsolicited_advice(self):
+        conversation = [
+            turn("user", "I fucked up at work big time"),
+            turn("assistant", "What happened?"),
+            turn("user", "It was such a stupid mistake though"),
+            turn("assistant", "What happened?"),
+            turn("user", "I've done it a thousand times"),
+            turn("assistant", "What happened?"),
+            turn("user", "I think I'm going to be fired"),
+        ]
+        plan = analyze_conversation(conversation)
+        self.assertEqual(plan["primary_job"], "contextual_follow_through")
+        self.assertEqual(plan["advice_gate"], "closed")
+        guidance = build_conversation_guidance(conversation)
+        self.assertIn("do not assume the latest message answers", guidance.lower())
+        self.assertIn("no unsolicited advice", guidance.lower())
+        self.assertIn("invent a repeated", guidance.lower())
+
+    def test_familiar_task_does_not_mean_repeated_mistake(self):
+        guidance = build_conversation_guidance([
+            turn("user", "I've done this task a thousand times.")
+        ])
+        self.assertIn("does not prove the same mistake happened repeatedly", guidance.lower())
+        self.assertIn("preserve the ambiguity", guidance.lower())
+
     def test_empathy_examples_mostly_end_without_a_question(self):
         import re
         from empathy_library import EMPATHY_EXAMPLES
