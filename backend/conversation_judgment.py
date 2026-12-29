@@ -64,10 +64,10 @@ def _role(message):
 def _question_text(message):
     """Return the last complete question in an assistant turn, even if text follows it."""
     content = _content(message)
-    matches = re.findall(r"([^?]{1,240}\\?)", content)
+    matches = re.findall(r"([^?]{1,240}\?)", content)
     if not matches:
         return ""
-    return re.sub(r"\\s+", " ", matches[-1]).strip()
+    return re.sub(r"\s+", " ", matches[-1]).strip()
 
 
 def _conversation_ledger(messages: list) -> dict:
