@@ -90,7 +90,7 @@ class ConversationJudgmentTests(unittest.TestCase):
         plan = analyze_conversation([turn("user", "Can you give me a grounding exercise?")])
         self.assertEqual(plan["primary_job"], "requested_skill")
 
-    def test_unsolicited_emotional_disclosure_offers_small_step(self):
+    def test_unsolicited_emotional_disclosure_defaults_to_listening(self):
         plan = analyze_conversation([turn("user", "I feel lonely and inadequate.")])
         self.assertEqual(plan["primary_job"], "acknowledge_and_listen")
         self.assertEqual(plan["advice_gate"], "closed")
@@ -103,7 +103,7 @@ class ConversationJudgmentTests(unittest.TestCase):
         plan = analyze_conversation([turn("user", "I got the promotion!")])
         self.assertEqual(plan["primary_job"], "celebrate")
         self.assertEqual(plan["advice_gate"], "closed")
-        self.assertTrue(plan["closing_question_allowed"])
+        self.assertFalse(plan["closing_question_allowed"])
 
     def test_explicit_guidance_gate_stays_requested(self):
         plan = analyze_conversation([turn("user", "What should I do about the debt?")])
@@ -152,7 +152,7 @@ class ConversationJudgmentTests(unittest.TestCase):
             step_plan = analyze_conversation(conversation[: i + 1])
             self.assertIn(
                 step_plan["advice_gate"],
-                ("closed", "requested_or_safety_relevant", "closed"),
+                ("closed", "requested_or_safety_relevant"),
             )
             if step_plan["primary_job"] in ("acknowledge_and_listen", "contextual_follow_through"):
                 self.assertEqual(step_plan["advice_gate"], "closed")
