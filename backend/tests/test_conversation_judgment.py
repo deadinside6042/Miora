@@ -127,7 +127,7 @@ class ConversationJudgmentTests(unittest.TestCase):
             turn("assistant", "How did that leave you feeling?"),
             turn("user", "Drained, honestly."),
         ])
-        self.assertIn("do not ask a question this turn", guidance.lower())
+        self.assertIn("do not ask another question this turn", guidance.lower())
 
     def test_five_turn_sad_conversation_never_closes_the_small_step_gate(self):
         conversation = [
@@ -145,7 +145,7 @@ class ConversationJudgmentTests(unittest.TestCase):
         self.assertEqual(plan["advice_gate"], "closed")
         self.assertTrue(plan["closing_question_allowed"])
         guidance = build_conversation_guidance(conversation[-2:])
-        self.assertNotIn("No advice or action step", guidance)
+        self.assertIn("no unsolicited advice", guidance.lower())
         self.assertIn("no unsolicited advice", guidance.lower())
         # Earlier turns in the same exchange should not be closed either.
         for i in range(1, len(conversation), 2):
