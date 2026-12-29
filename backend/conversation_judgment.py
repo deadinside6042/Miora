@@ -183,7 +183,7 @@ def analyze_conversation(messages: list) -> dict:
     elif primary_job == "ordinary_conversation":
         reply_goal = "respond naturally without imposing a counselling frame"
     elif contextual_follow_through:
-        reply_goal = "use the prior question and earlier details; acknowledge the answer, then offer one small concrete step for today without closing with a question"
+        reply_goal = "consider the prior question and earlier details; respond to what the user actually said without assuming it answers the question"
     else:
         reply_goal = "name what is hard in one sentence, then offer one small concrete thing to do or think about today; do not end with a question"
 
@@ -256,11 +256,11 @@ def build_conversation_guidance(messages: list) -> str:
             "a counselling frame."
         ),
         "contextual_follow_through": (
-            "CONTEXTUAL FOLLOW-THROUGH. Treat the latest message as an answer to the "
-            "previous question. Use the details already shared; do not restart the "
-            "conversation or ask the same question in different words. Reply with a "
-            "statement: name what the answer showed, then offer one small concrete "
-            "thing they could do or think about today. Do not end with a new question."
+            "CONTEXTUAL FOLLOW-THROUGH. Consider the previous assistant question and "
+            "the details already shared, but do not assume the latest message answers "
+            "that question. Decide from the user's actual words whether they answered, "
+            "declined, changed topic, or added a different detail. Respond to that "
+            "message directly; do not restart the conversation or repeat a question."
         ),
         "acknowledge_and_offer": (
             "ACKNOWLEDGE, THEN ONE SMALL STEP. In one sentence, name what is hard "
@@ -277,8 +277,9 @@ def build_conversation_guidance(messages: list) -> str:
         + json.dumps(plan, ensure_ascii=False, sort_keys=True)
         + "\nPRIMARY RESPONSE JOB: " + directives[job]
         + "\nCONVERSATIONAL CONTINUITY: Read the last several turns as one exchange. "
-          "If the person has already answered a question, build on the answer rather "
-          "than asking for the same information again. Use concrete details from "
+          "If the person has answered a question, build on the answer; if they have "
+          "not, respect what they actually said rather than forcing an answer. Use "
+          "concrete details from "
           "their messages; do not merely repeat an emotion label.\n"
         + "NATURALNESS: Avoid stock counselling phrases and clinical-sounding "
           "interpretations when ordinary language will do. Do not inflate a small "
