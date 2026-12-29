@@ -305,11 +305,9 @@ def build_conversation_guidance(messages: list) -> str:
         + (
             "No unsolicited advice, exercises, checklists, plans, or action steps. "
             "Stay with what the person actually said."
-            if plan["advice_gate"] == "never_use_this" else
+            if plan["advice_gate"] == "closed" else
             ("Answer the request the person made; one proportionate next step. "
-             "Do not add unsolicited fixes."
-             if plan["advice_gate"] == "requested_or_safety_relevant" else
-             "No advice or action step for this reply. Do not give unsolicited fixes.")
+             "Do not add unrelated fixes.")
         )
         + "\n"
         + "QUESTION BUDGET: " + (
