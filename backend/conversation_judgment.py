@@ -264,14 +264,14 @@ def build_conversation_guidance(messages: list) -> str:
             "message directly; do not restart the conversation or repeat a question."
         ),
         "acknowledge_and_listen": (
-             "LISTEN FIRST. Respond to the actual event or concern disclosed. Acknowledge one specific detail. Do not prescribe an exercise, checklist, plan, or next step. Ask at most one focused question if it helps you understand; otherwise a grounded statement is enough. Do not assume facts, causes, or repeated patterns. "
-            "about what the person actually said, using their own concrete words. "
-            "Then offer one small, concrete thing they could do or think about "
-            "today, phrased as an option they can skip. Two or three sentences in "
-            "total. Do not end with a question mark. No list, plan, lesson, or "
-            "diagnosis. Do not use stock openers such as 'It sounds like'."
-        ),
-    }
+            "LISTEN FIRST. Respond to the actual event or concern disclosed. "
+            "Acknowledge one specific detail without merely repeating an emotion "
+            "label. Do not prescribe an exercise, checklist, plan, or next step. "
+            "Ask at most one focused, natural question if it helps you understand "
+            "what happened or what matters most; otherwise a grounded statement "
+            "is enough. Do not assume facts, causes, or repeated patterns. "
+            "Keep it concise and conversational."
+        ),    }
 
     return (
         "STRUCTURED CONVERSATION JUDGMENT (heuristic guidance, not diagnosis):\n"
@@ -329,4 +329,10 @@ def build_conversation_guidance(messages: list) -> str:
           "the latest message answered it. Decide from the user's actual words."
         + "\nEMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
           "Do not state them as a diagnosis or over-explain them."
-    )
+    )        + (
+            "Answer the request directly and proportionately; do not add unrelated fixes."
+            if plan["advice_gate"] == "requested_or_safety_relevant" else
+            "No unsolicited advice, exercises, checklists, plans, or action steps. "
+            "Stay with what the person actually said."
+        )
+
