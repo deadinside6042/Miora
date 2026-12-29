@@ -200,9 +200,13 @@ def analyze_conversation(messages: list) -> dict:
 
     # Whether the reply may end on a question. Plain disclosures and answered
     # questions should normally close on a statement, not another question.
-    closing_question_allowed = primary_job in (
-        "requested_skill", "requested_guidance", "safety_support", "understanding",
-        "contextual_follow_through", "acknowledge_and_listen"
+    closing_question_allowed = (
+        primary_job in (
+            "requested_skill", "requested_guidance", "safety_support", "understanding",
+            "contextual_follow_through", "acknowledge_and_listen"
+        )
+        and consecutive_questions < 2
+        and not repeated_question_risk
     )
 
     return {
