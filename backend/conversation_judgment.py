@@ -151,7 +151,7 @@ def analyze_conversation(messages: list) -> dict:
     elif contextual_follow_through:
         primary_job = "contextual_follow_through"
     else:
-        primary_job = "acknowledge_and_offer"
+        primary_job = "acknowledge_and_listen"
 
     emotions = [
         label for label, pattern in EMOTION_TERMS.items()
@@ -185,23 +185,24 @@ def analyze_conversation(messages: list) -> dict:
     elif contextual_follow_through:
         reply_goal = "consider the prior question and earlier details; respond to what the user actually said without assuming it answers the question"
     else:
-        reply_goal = "name what is hard in one sentence, then offer one small concrete thing to do or think about today; do not end with a question"
+        reply_goal = "respond to the specific disclosure, acknowledge what is known, and ask at most one useful question if it helps; do not advise unless requested"
 
     if primary_job in (
         "requested_skill", "requested_guidance", "safety_support", "safety_follow_through"
     ):
         advice_gate = "requested_or_safety_relevant"
     elif primary_job in (
-        "acknowledge_and_offer", "contextual_follow_through", "understanding"
+        "acknowledge_and_listen", "contextual_follow_through", "understanding"
     ):
-        advice_gate = "open_small_step_only"
+        advice_gate = "closed"
     else:
         advice_gate = "closed"
 
     # Whether the reply may end on a question. Plain disclosures and answered
     # questions should normally close on a statement, not another question.
     closing_question_allowed = primary_job in (
-        "requested_skill", "requested_guidance", "safety_support", "understanding"
+        "requested_skill", "requested_guidance", "safety_support", "understanding",
+        "contextual_follow_through", "acknowledge_and_listen"
     )
 
     return {
@@ -262,8 +263,8 @@ def build_conversation_guidance(messages: list) -> str:
             "declined, changed topic, or added a different detail. Respond to that "
             "message directly; do not restart the conversation or repeat a question."
         ),
-        "acknowledge_and_offer": (
-            "ACKNOWLEDGE, THEN ONE SMALL STEP. In one sentence, name what is hard "
+        "acknowledge_and_listen": (
+             "LISTEN FIRST. Respond to the actual event or concern disclosed. Acknowledge one specific detail. Do not prescribe an exercise, checklist, plan, or next step. Ask at most one focused question if it helps you understand; otherwise a grounded statement is enough. Do not assume facts, causes, or repeated patterns. "
             "about what the person actually said, using their own concrete words. "
             "Then offer one small, concrete thing they could do or think about "
             "today, phrased as an option they can skip. Two or three sentences in "
@@ -290,8 +291,8 @@ def build_conversation_guidance(messages: list) -> str:
             "Recent assistant turns end in questions ("
             + str(plan["consecutive_questions"]) + " in a row"
             + (", including a near-repeat" if plan["repeated_question_risk"] else "")
-            + "). Do not ask a question this turn. Make a specific observation in "
-            "a statement, then, if it fits, one small concrete step."
+            + "). Do not ask another question this turn. Respond with a specific, "
+            "grounded statement and let the person speak."
             if plan["consecutive_questions"] >= 2 else
             ("Recent assistant questions appear repetitive. Do not ask another "
              "version of a question already asked; change direction or make a "
@@ -302,10 +303,9 @@ def build_conversation_guidance(messages: list) -> str:
         )
         + "\nADVICE GATE: " + plan["advice_gate"] + ". "
         + (
-            "After one sentence naming what is hard, offer ONE small concrete thing "
-            "the person could do or think about today, as an option they can ignore. "
-            "No list, no plan, no technique unless asked, no diagnosis."
-            if plan["advice_gate"] == "open_small_step_only" else
+            "No unsolicited advice, exercises, checklists, plans, or action steps. "
+            "Stay with what the person actually said."
+            if plan["advice_gate"] == "never_use_this" else
             ("Answer the request the person made; one proportionate next step. "
              "Do not add unsolicited fixes."
              if plan["advice_gate"] == "requested_or_safety_relevant" else
@@ -321,8 +321,8 @@ def build_conversation_guidance(messages: list) -> str:
         ) + "\n"
         + "GROUNDING CHECK: Use only facts the user has actually stated. Do not "
           "upgrade a possibility into a fact, infer a motive, or invent a repeated "
-          "pattern. If you interpret, mark it as a possibility and keep it brief. "
-          "Do not turn every reply into an emotion label plus a question. A direct, "
+          "pattern. If ambiguous, preserve the ambiguity instead of choosing an interpretation. "
+          "Do not turn every reply into an emotion label plus advice. A direct, "
           "specific response without a question is often better.\n"
         + "TURN LEDGER: " + json.dumps(plan["turn_ledger"], ensure_ascii=False, sort_keys=True)
         + "\nTreat the listed question as conversational context, not proof that "
