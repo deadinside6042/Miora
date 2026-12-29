@@ -322,10 +322,10 @@ def build_conversation_guidance(messages: list) -> str:
           "upgrade a possibility into a fact, infer a motive, or invent a repeated "
           "pattern. If you interpret, mark it as a possibility and keep it brief. "
           "Do not turn every reply into an emotion label plus a question. A direct, "
-          "specific response without a question is often better.\\n"
+          "specific response without a question is often better.\n"
         + "TURN LEDGER: " + json.dumps(plan["turn_ledger"], ensure_ascii=False, sort_keys=True)
-        + "\\nTreat the listed question as conversational context, not proof that "
+        + "\nTreat the listed question as conversational context, not proof that "
           "the latest message answered it. Decide from the user's actual words."
-        + "\\nEMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
+        + "\nEMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
           "Do not state them as a diagnosis or over-explain them."
     )
