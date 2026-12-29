@@ -53,6 +53,14 @@ class ConversationJudgmentTests(unittest.TestCase):
             "What happened?"
         )
 
+    def test_contextual_follow_through_does_not_assume_question_was_answered(self):
+        guidance = build_conversation_guidance([
+            turn("assistant", "What happened?"),
+            turn("user", "I don't want to get into the details."),
+        ])
+        self.assertIn("do not assume the latest message answers", guidance.lower())
+        self.assertIn("declined", guidance.lower())
+
     def test_grounding_guidance_rejects_invented_patterns(self):
         guidance = build_conversation_guidance([
             turn("user", "I made a mistake at work.")
