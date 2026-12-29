@@ -271,28 +271,27 @@ def build_conversation_guidance(messages: list) -> str:
             "what happened or what matters most; otherwise a grounded statement "
             "is enough. Do not assume facts, causes, or repeated patterns. "
             "Keep it concise and conversational."
-        ),    }
+        ),
+    }
 
     return (
-        "STRUCTURED CONVERSATION JUDGMENT (heuristic guidance, not diagnosis):\n"
+        "STRUCTURED CONVERSATION JUDGMENT (heuristic guidance, not diagnosis):\\n"
         + json.dumps(plan, ensure_ascii=False, sort_keys=True)
-        + "\nPRIMARY RESPONSE JOB: " + directives[job]
-        + "\nCONVERSATIONAL CONTINUITY: Read the last several turns as one exchange. "
+        + "\\nPRIMARY RESPONSE JOB: " + directives[job]
+        + "\\nCONVERSATIONAL CONTINUITY: Read the last several turns as one exchange. "
           "If the person has answered a question, build on the answer; if they have "
           "not, respect what they actually said rather than forcing an answer. Use "
-          "concrete details from "
-          "their messages; do not merely repeat an emotion label.\n"
+          "concrete details from their messages; do not merely repeat an emotion label.\\n"
         + "NATURALNESS: Avoid stock counselling phrases and clinical-sounding "
           "interpretations when ordinary language will do. Do not inflate a small "
           "mistake into a major emotional burden. Acknowledge the event, not just "
           "the presumed feeling. Ask at most one useful question, and only if its "
-          "answer changes what you should say next. A statement can be a complete reply.\n"
+          "answer changes what you should say next. A statement can be a complete reply.\\n"
         + "REPETITION GATE: " + (
             "Recent assistant turns end in questions ("
-            + str(plan["consecutive_questions"]) + " in a row"
-            + (", including a near-repeat" if plan["repeated_question_risk"] else "")
-            + "). Do not ask another question this turn. Respond with a specific, "
-            "grounded statement and let the person speak."
+            + str(plan["consecutive_questions"]) + " in a row). Do not ask another "
+            "question this turn. Respond with a specific, grounded statement and "
+            "let the person speak."
             if plan["consecutive_questions"] >= 2 else
             ("Recent assistant questions appear repetitive. Do not ask another "
              "version of a question already asked; change direction or make a "
@@ -301,36 +300,29 @@ def build_conversation_guidance(messages: list) -> str:
              "Check recent assistant turns before asking anything; avoid repeating "
              "a question or reflection.")
         )
-        + "\nADVICE GATE: " + plan["advice_gate"] + ". "
+        + "\\nADVICE GATE: " + plan["advice_gate"] + ". "
         + (
             "No unsolicited advice, exercises, checklists, plans, or action steps. "
             "Stay with what the person actually said."
             if plan["advice_gate"] == "closed" else
-            ("Answer the request the person made; one proportionate next step. "
-             "Do not add unrelated fixes.")
-        )
-        + "\n"
-        + "QUESTION BUDGET: " + (
-            "Ending with a question is allowed here (at most one, only if the "
-            "answer changes what you say next). A statement can still be the whole reply."
-            if plan["closing_question_allowed"] else
-            "End with a statement, not a question. At most one question anywhere in "
-            "the reply, and only if you genuinely cannot respond without it."
-        ) + "\n"
-        + "GROUNDING CHECK: Use only facts the user has actually stated. Do not "
-          "upgrade a possibility into a fact, infer a motive, or invent a repeated "
-          "pattern. If ambiguous, preserve the ambiguity instead of choosing an interpretation. "
-          "Do not turn every reply into an emotion label plus advice. A direct, "
-          "specific response without a question is often better.\n"
-        + "TURN LEDGER: " + json.dumps(plan["turn_ledger"], ensure_ascii=False, sort_keys=True)
-        + "\nTreat the listed question as conversational context, not proof that "
-          "the latest message answered it. Decide from the user's actual words."
-        + "\nEMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
-          "Do not state them as a diagnosis or over-explain them."
-    )        + (
             "Answer the request directly and proportionately; do not add unrelated fixes."
-            if plan["advice_gate"] == "requested_or_safety_relevant" else
-            "No unsolicited advice, exercises, checklists, plans, or action steps. "
-            "Stay with what the person actually said."
         )
-
+        + "\\nQUESTION BUDGET: " + (
+            "No question this turn. Let the person speak."
+            if not plan["closing_question_allowed"] else
+            "At most one focused question, only if the answer changes what you say next. "
+            "A grounded statement can be the whole reply."
+        )
+        + "\\nGROUNDING CHECK: Use only facts the user has actually stated. Do not "
+          "upgrade a possibility into a fact, infer a motive, or invent a repeated "
+          "pattern. A phrase like 'I've done this a thousand times' may mean the task "
+          "is familiar; it does not prove the same mistake happened repeatedly. "
+          "If ambiguous, preserve the ambiguity instead of choosing an interpretation. "
+          "Do not turn every reply into an emotion label plus advice. A direct, "
+          "specific response is often better.\\n"
+        + "TURN LEDGER: " + json.dumps(plan["turn_ledger"], ensure_ascii=False, sort_keys=True)
+        + "\\nTreat the listed question as conversational context, not proof that "
+          "the latest message answered it. Decide from the user's actual words."
+        + "\\nEMOTION SIGNALS: Treat any listed signals as tentative clues, not facts. "
+          "Do not state them as a diagnosis or over-explain them."
+    )
