@@ -4,9 +4,10 @@
     <application
         android:allowBackup="false"
         android:label="Miora"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
-        tools:ignore="DataExtractionRules,MissingApplicationIcon">
+        tools:ignore="DataExtractionRules">
         <activity
             android:name=".MainActivity"
             android:exported="true">

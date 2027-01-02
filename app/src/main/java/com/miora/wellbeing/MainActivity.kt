@@ -576,7 +576,15 @@ fun CompanionScreen(chat: List<ChatLine>, message: String, onMessage: (String) -
 @Composable
 fun SignInScreen(email: String, onEmail: (String) -> Unit, password: String, onPassword: (String) -> Unit, busy: Boolean, error: String, onSignIn: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Cream).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Miora", color = Ink, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+        Surface(color = Mint, shape = RoundedCornerShape(28.dp), modifier = Modifier.size(76.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Spa, contentDescription = "Miora", tint = Ink, modifier = Modifier.size(44.dp))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Miora", color = Ink, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Talk • Understand • Grow", color = Teal, fontSize = 14.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(8.dp))
         Text("A little space for you.", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(28.dp))
         Text("Sign in", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
