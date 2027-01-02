@@ -759,7 +759,7 @@ def chat(
             "system_prompt_chars": len(system_content),
             "system_prompt_sha256": prompt_fingerprint,
             "base_prompt_chars": len(SYSTEM_PROMPT),
-            "judgment_guidance_chars": len(conversation_guidance),
+            "judgment_snapshot_present": judgment_snapshot is not None,
             "knowledge_chars": len(knowledge),
             "live_research_chars": len(live_research),
         }, ensure_ascii=False, sort_keys=True), flush=True)
