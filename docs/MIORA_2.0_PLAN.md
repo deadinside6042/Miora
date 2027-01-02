@@ -45,6 +45,45 @@ The central product addition is **Miora Together**: two partners can participate
 - Do not enable public registration, change 1.0 authentication settings, or alter 1.0 account data as part of 2.0 work.
 - Keep the initial infrastructure compatible with the existing $0 operating constraint; identify free-tier limits and failure modes before relying on them.
 
+## Initial architecture audit (read-only)
+
+Inspected the current tracked Android, FastAPI, and Supabase migration files. This is a code-level audit only; production database policies and live service settings have not been independently inspected.
+
+### Current component map
+
+| Area | Current 1.0 implementation | 2.0 implication |
+|---|---|---|
+| Android client | Single Kotlin/Jetpack Compose app; most UI and networking live in `MainActivity.kt`. | Reuse visual foundations selectively, but split screens, API clients, session state, and conversation models before adding two modes. |
+| App identity | Package/application ID is `com.miora.wellbeing`. | 2.0 needs a distinct application ID so it can be installed alongside 1.0. |
+| API endpoint | Android Gradle config hardcodes the 1.0 Render URL in debug and release. | Make the 2.0 API endpoint independently configurable; never inherit the production URL as a 2.0 default. |
+| Backend | FastAPI app in `backend/main.py`; AI provider/model are environment-configured. | Reuse the proven individual-chat behavior, but deploy it as a separate service with separate secrets and data. |
+| Authentication | Supabase Auth password login and refresh endpoints; backend validates bearer tokens against Supabase. The current Android UI is sign-in-only. | Design partner linking on top of authenticated identities. Registration and account lifecycle need a deliberate 2.0 design. |
+| Private conversations | Backend creates owner-scoped `conversations` and `messages`; API queries filter by both conversation ID and authenticated user ID. | Keep individual conversations strictly owner-scoped. Shared conversations must use a separate membership/authorization model, not weaken these checks. |
+| Profile and memory | `user_profiles` stores preferred name and memory summary; backend loads it for the authenticated user. | Keep each partner's profile and memory private; never automatically inject one partner's private profile into the shared context. |
+| Knowledge library | `knowledge_resources` contains approved shared reference material. | Can be recreated in a separate 2.0 database from reviewed source content; do not share production credentials. |
+| Mood and journal | Mood and journal are stored locally using Android SharedPreferences; journal text is not sent to AI chat. | Revisit local storage protection and user-facing privacy explanations before external testing. |
+| Database migrations | Tracked migrations define `user_profiles` and `knowledge_resources`. The backend also relies on `conversations` and `messages`, whose schema/policies are not defined in the tracked migrations inspected. | Recover and document the actual production schema/policies before designing 2.0 migrations. Do not assume undocumented RLS behavior. |
+| Network boundary | Backend CORS currently allows all origins; credentials are disabled. | Set an explicit 2.0 origin policy once the 2.0 clients and domains are known. |
+
+### Reuse from 1.0
+
+- The established individual-support system prompt and conversational behavior, subject to safety review.
+- The FastAPI/OpenAI-compatible provider integration and environment-based model configuration.
+- Supabase Auth as an identity provider, if the 2.0 database and project are separate.
+- Individual conversation persistence as a reference implementation, after confirming the actual database schema and RLS policies.
+- Existing Compose palette and components as a starting point, not as a requirement to preserve the current single-screen-file structure.
+
+### Redesign or verify before 2.0 testing
+
+- Create separate 2.0 Android package/application ID and API configuration.
+- Provision a separate Supabase project and independently deployed backend.
+- Inspect the live 1.0 `conversations` and `messages` schema, indexes, constraints, grants, and RLS policies; the checked-in migrations do not contain their definitions.
+- Design explicit partner relationship records, pending invitations, consent, revocation, and shared conversation membership.
+- Implement server-side authorization and database RLS for private and shared conversation access before building shared-chat UI.
+- Define what happens to shared history when a partner unlinks, deletes an account, or withdraws consent.
+- Review local journal/mood storage and session-token storage; current Android code uses SharedPreferences.
+- Review CORS, rate limits, error handling, and privacy-safe operational logging for the independent 2.0 service.
+
 ## Build sequence
 
 ### Phase 0 — Isolate and inspect
@@ -76,6 +115,6 @@ The central product addition is **Miora Together**: two partners can participate
 - Release 2.0 as a separate app/service initially.
 - Consider replacing 1.0 only after 2.0 is stable and users can migrate safely and voluntarily.
 
-## First engineering task
+## Next engineering task
 
-Complete a read-only architecture audit of the current 1.0 code and schema. Produce a component map and a reuse/change list. Do not modify production code, production data, authentication settings, or live service configuration during this audit.
+Recover the actual 1.0 database schema and RLS policies for `conversations` and `messages`, then design a separate 2.0 schema for individual conversations, partner relationships, shared conversations, and message membership. Keep all changes on this branch and in a new Supabase project. Do not modify production code, production data, authentication settings, or live service configuration during this work.
